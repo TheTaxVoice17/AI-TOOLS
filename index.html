@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>THE TAX VOICE | Professional Tax, Finance & Accounting Tools</title>
+<meta name="description" content="Explore THE TAX VOICE professional tools for taxation, GST, accounting, finance, calculations, and productivity.">
+<meta property="og:title" content="THE TAX VOICE | Professional Tax, Finance & Accounting Tools">
+<meta property="og:description" content="Explore THE TAX VOICE professional tools for taxation, GST, accounting, finance, calculations, and productivity.">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#10294B">
+<link rel="icon" href="assets/logo.png">
+<link rel="stylesheet" href="dashboard.css">
+</head>
+<body>
+<a class="skip" href="#tools">Skip to tools</a>
+<header class="hdr" id="top">
+  <div class="wrap hdr-in">
+    <a class="brand" href="#top" aria-label="THE TAX VOICE home">
+      <img src="assets/logo.png" alt="THE TAX VOICE logo" id="logo" width="52" height="52" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'wordmark',textContent:'THE TAX VOICE'}))">
+    <span class="brand-name">THE TAX VOICE</span></a>
+    <button class="burger" id="burger" aria-label="Menu" aria-expanded="false" aria-controls="nav">☰</button>
+    <nav id="nav" class="nav" aria-label="Primary">
+      <a href="#top">Home</a><a href="#tools">All Tools</a><a href="#categories">Categories</a><a href="#about">About Us</a><a href="#contact">Contact</a>
+      <button id="theme" class="icon-btn" aria-label="Toggle dark mode">◐</button>
+    </nav>
+  </div>
+</header>
+
+<main>
+<section class="hero">
+  <div class="wrap">
+    <h1>Your Professional Hub for Tax, Finance &amp; Accounting Tools</h1>
+    <p class="lead">Simplify your professional work with smart digital tools, intelligent utilities, and practical resources designed for the modern financial professional.</p>
+    <form class="search" role="search" onsubmit="return false">
+      <label for="q" class="sr">Search tools</label>
+      <input id="q" type="search" placeholder="Search by name, keyword or category" autocomplete="off">
+      <button type="button" id="clear" hidden>Clear</button>
+    </form>
+    <a class="cta" href="#tools">Explore All Tools</a>
+    <dl class="stats" id="stats"></dl>
+  </div>
+</section>
+
+<section class="wrap" id="featured-wrap" hidden>
+  <h2>Featured Tools</h2>
+  <div class="grid" id="featured"></div>
+</section>
+<section class="wrap" id="recent-wrap" hidden>
+  <h2>Recently Added</h2>
+  <div class="grid" id="recent"></div>
+</section>
+
+<section class="wrap" id="tools">
+  <h2>All Tools</h2>
+  <div class="chips" id="chips" role="group" aria-label="Filter by category"></div>
+  <p id="status" class="muted" role="status"></p>
+  <div class="grid" id="grid"></div>
+</section>
+
+<section class="wrap" id="categories">
+  <h2>Browse by Category</h2>
+  <div id="catsections"></div>
+</section>
+
+<section class="wrap about" id="about">
+  <h2>About THE TAX VOICE</h2>
+  <p>THE TAX VOICE is a platform dedicated to sharing professional insights, knowledge, and practical digital resources in taxation, accounting, finance, and technology.</p>
+  <p>Our objective is to simplify professional workflows and make useful digital tools accessible to everyone.</p>
+  <p class="tag">INSIGHT. KNOWLEDGE. GROWTH.</p>
+</section>
+<section class="wrap" id="contact">
+  <h2>Contact</h2>
+  <p class="muted">Add your verified email or social links in <code>CONTACT</code> inside <code>dashboard.js</code>; they appear here and in the footer automatically.</p>
+  <ul class="links" id="contact-list"></ul>
+</section>
+</main>
+
+<footer class="ftr">
+  <div class="wrap ftr-in">
+    <div><strong>THE TAX VOICE</strong><br><span>INSIGHT. KNOWLEDGE. GROWTH.</span></div>
+    <nav aria-label="Footer"><a href="#tools">All Tools</a> <a href="#categories">Categories</a> <a href="#about">About</a> <a href="https://github.com/TheTaxVoice17/AI-TOOLS" target="_blank" rel="noopener">GitHub</a></nav>
+    <small>© <span id="yr"></span> THE TAX VOICE. All rights reserved.</small>
+  </div>
+</footer>
+<button id="totop" aria-label="Back to top" hidden>↑</button>
+<script src="dashboard.js"></script>
+</body>
+</html>
