@@ -57,16 +57,19 @@
     }
     .tool-card:nth-child(2) { border-top-color: var(--green); }
     .tool-card:nth-child(3) { border-top-color: var(--saffron); }
+    .tool-card:nth-child(4) { border-top-color: var(--navy-soft); }
     .tool-card:hover { transform: translateY(-3px); background: var(--surface-hover); border-color: #cbb98f; box-shadow: 0 12px 28px rgba(7,27,58,.10); }
     .tool-card:focus-visible { outline: 3px solid var(--gold-light); outline-offset: 3px; }
     .icon { display: grid; width: 46px; height: 46px; place-items: center; margin-bottom: 18px; border: 1px solid #e8dfcb; border-radius: 12px; background: #f7f3e9; font-size: 22px; }
     .tool-card:nth-child(2) .icon { border-color: #d5e5da; background: #eff6f1; }
     .tool-card:nth-child(3) .icon { border-color: #f3dfc5; background: #fff5e9; }
+    .tool-card:nth-child(4) .icon { border-color: #d8e0ec; background: #f0f4f9; }
     .tool-card h2 { margin: 0 0 7px; color: var(--navy); font-size: 17px; letter-spacing: -.02em; }
     .tool-card p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.55; }
     .open { margin-top: auto; padding-top: 16px; color: var(--gold); font-size: 13px; font-weight: 700; }
     .tool-card:nth-child(2) .open { color: var(--green); }
     .tool-card:nth-child(3) .open { color: #b66310; }
+    .tool-card:nth-child(4) .open { color: var(--navy-soft); }
     footer { padding: 22px 24px; border-top: 1px solid var(--border); background: #fff; color: var(--muted); text-align: center; font-size: 12px; }
     footer strong { color: var(--navy); }
     @media (max-width: 520px) { main { padding: 48px 0; } header { padding-inline: 20px; } }
@@ -105,6 +108,13 @@
         <span class="icon" aria-hidden="true">📇</span>
         <h2>Business Card QR</h2>
         <p>Create a digital business card and QR code for sharing contact details.</p>
+        <span class="open">Open tool <span aria-hidden="true">→</span></span>
+      </a>
+
+      <a class="tool-card" href="./Expression-Master/">
+        <span class="icon" aria-hidden="true">😊</span>
+        <h2>Expression Master</h2>
+        <p>Use computer vision to estimate facial expressions and suggest a mood. Results are interpretations, not verified emotions.</p>
         <span class="open">Open tool <span aria-hidden="true">→</span></span>
       </a>
     </section>
