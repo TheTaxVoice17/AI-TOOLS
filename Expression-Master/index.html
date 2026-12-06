@@ -1,1 +1,1397 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AURA.CV — Real-Time Facial Expression & Mood Telemetry</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <!-- Maintained TensorFlow.js-compatible build of face-api.js -->
+  <script defer src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/dist/face-api.js"></script>
 
+  <style>
+    :root {
+      --bg-base: #070b14;
+      --bg-gradient: radial-gradient(circle at 15% 15%, rgba(56, 189, 248, 0.08), transparent 40%),
+                     radial-gradient(circle at 85% 80%, rgba(168, 85, 247, 0.08), transparent 45%),
+                     #070b14;
+      --surface-glass: rgba(15, 23, 42, 0.65);
+      --surface-glass-strong: rgba(15, 23, 42, 0.85);
+      --border-glass: rgba(148, 163, 184, 0.14);
+      --border-highlight: rgba(56, 189, 248, 0.35);
+      --text-primary: #f1f5f9;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+
+      /* Expression Color Tokens */
+      --color-happy: #22c55e;
+      --color-sad: #3b82f6;
+      --color-angry: #ef4444;
+      --color-surprised: #eab308;
+      --color-fearful: #a855f7;
+      --color-disgusted: #f97316;
+      --color-neutral: #94a3b8;
+
+      --active-accent: #38bdf8;
+      --radius-lg: 18px;
+      --radius-md: 12px;
+      --radius-sm: 8px;
+      --shadow-glass: 0 20px 45px -15px rgba(0, 0, 0, 0.65);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg-gradient);
+      background-color: var(--bg-base);
+      color: var(--text-primary);
+      min-height: 100vh;
+      line-height: 1.5;
+      overflow-x: hidden;
+    }
+
+    .mono {
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    /* Layout Shell */
+    .app-container {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 1.25rem 1.5rem 2.5rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+    }
+
+    /* Top Header */
+    .top-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 1rem 1.4rem;
+      background: var(--surface-glass);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--border-glass);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-glass);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.85rem;
+    }
+
+    .brand-logo {
+      width: 40px;
+      height: 40px;
+      border-radius: 11px;
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.2), rgba(168, 85, 247, 0.25));
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      display: grid;
+      place-items: center;
+      color: #38bdf8;
+      box-shadow: 0 0 20px rgba(56, 189, 248, 0.2);
+    }
+
+    .brand-text h1 {
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .badge-local {
+      font-size: 0.68rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      padding: 0.15rem 0.5rem;
+      border-radius: 999px;
+      background: rgba(34, 197, 94, 0.12);
+      color: #4ade80;
+      border: 1px solid rgba(34, 197, 94, 0.3);
+    }
+
+    .brand-text p {
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+    }
+
+    .status-cluster {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.45rem 0.85rem;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.8);
+      border: 1px solid var(--border-glass);
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+    }
+
+    .pulse-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--text-muted);
+      transition: background 0.3s ease, box-shadow 0.3s ease;
+    }
+
+    .pulse-dot.ready {
+      background: #38bdf8;
+      box-shadow: 0 0 10px #38bdf8;
+    }
+
+    .pulse-dot.live {
+      background: #22c55e;
+      box-shadow: 0 0 10px #22c55e;
+      animation: pulseRing 1.8s infinite;
+    }
+
+    .pulse-dot.warn {
+      background: #eab308;
+      box-shadow: 0 0 10px #eab308;
+    }
+
+    .pulse-dot.error {
+      background: #ef4444;
+      box-shadow: 0 0 10px #ef4444;
+    }
+
+    @keyframes pulseRing {
+      0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.7); }
+      70% { transform: scale(1); box-shadow: 0 0 0 8px rgba(34, 197, 94, 0); }
+      100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); }
+    }
+
+    /* Main Grid */
+    .dashboard-grid {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      gap: 1.25rem;
+      align-items: start;
+    }
+
+    .glass-card {
+      background: var(--surface-glass);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--border-glass);
+      border-radius: var(--radius-lg);
+      padding: 1.25rem;
+      box-shadow: var(--shadow-glass);
+      transition: border-color 0.35s ease;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      margin-bottom: 1rem;
+    }
+
+    .card-title {
+      font-size: 0.85rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    /* Viewport & Canvas Stage */
+    .viewport-wrapper {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 10;
+      background: #04070e;
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      border: 1px solid rgba(148, 163, 184, 0.18);
+    }
+
+    /* Subtle HUD corner brackets */
+    .viewport-wrapper::before,
+    .viewport-wrapper::after {
+      content: '';
+      position: absolute;
+      width: 24px;
+      height: 24px;
+      pointer-events: none;
+      z-index: 4;
+      border-color: rgba(56, 189, 248, 0.5);
+      border-style: solid;
+    }
+    .viewport-wrapper::before {
+      top: 12px; left: 12px;
+      border-width: 2px 0 0 2px;
+    }
+    .viewport-wrapper::after {
+      bottom: 12px; right: 12px;
+      border-width: 0 2px 2px 0;
+    }
+
+    #webcamVideo,
+    #overlayCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .mirrored {
+      transform: scaleX(-1);
+    }
+
+    #overlayCanvas {
+      z-index: 3;
+      pointer-events: none;
+    }
+
+    .viewport-overlay-state {
+      position: absolute;
+      inset: 0;
+      z-index: 5;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 2rem;
+      background: rgba(7, 11, 20, 0.86);
+      backdrop-filter: blur(8px);
+      transition: opacity 0.3s ease, visibility 0.3s ease;
+    }
+
+    .viewport-overlay-state.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .spinner {
+      width: 44px;
+      height: 44px;
+      border: 3px solid rgba(56, 189, 248, 0.2);
+      border-top-color: #38bdf8;
+      border-radius: 50%;
+      animation: spin 0.9s linear infinite;
+      margin-bottom: 1rem;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .overlay-title {
+      font-size: 1.05rem;
+      font-weight: 600;
+      margin-bottom: 0.4rem;
+    }
+
+    .overlay-desc {
+      font-size: 0.85rem;
+      color: var(--text-secondary);
+      max-width: 420px;
+    }
+
+    .no-face-banner {
+      position: absolute;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 4;
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid rgba(234, 179, 8, 0.45);
+      color: #fde047;
+      font-size: 0.78rem;
+      font-weight: 500;
+      padding: 0.35rem 0.9rem;
+      border-radius: 999px;
+      display: none;
+      align-items: center;
+      gap: 0.45rem;
+      backdrop-filter: blur(8px);
+    }
+
+    .no-face-banner.visible {
+      display: inline-flex;
+    }
+
+    /* Controls Bar */
+    .controls-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.85rem;
+      margin-top: 1rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--border-glass);
+    }
+
+    .btn-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.65rem;
+    }
+
+    button {
+      font-family: inherit;
+      font-size: 0.85rem;
+      font-weight: 600;
+      border: none;
+      border-radius: var(--radius-sm);
+      padding: 0.65rem 1.15rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      transition: all 0.2s ease;
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      transform: none !important;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #0284c7, #2563eb);
+      color: #fff;
+      box-shadow: 0 4px 16px rgba(37, 99, 235, 0.35);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      filter: brightness(1.12);
+      transform: translateY(-1px);
+    }
+
+    .btn-danger {
+      background: rgba(239, 68, 68, 0.14);
+      color: #f87171;
+      border: 1px solid rgba(239, 68, 68, 0.35);
+    }
+
+    .btn-danger:hover:not(:disabled) {
+      background: rgba(239, 68, 68, 0.24);
+    }
+
+    .toggles-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 1rem;
+    }
+
+    .toggle-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .toggle-label input[type="checkbox"] {
+      accent-color: #38bdf8;
+      width: 15px;
+      height: 15px;
+      cursor: pointer;
+    }
+
+    /* Right Telemetry Column */
+    .telemetry-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+    }
+
+    /* Dominant Expression Hero Card */
+    .hero-expression {
+      position: relative;
+      overflow: hidden;
+      border-color: var(--border-glass);
+    }
+
+    .hero-glow {
+      position: absolute;
+      top: -50px;
+      right: -50px;
+      width: 180px;
+      height: 180px;
+      border-radius: 50%;
+      background: var(--active-accent);
+      opacity: 0.14;
+      filter: blur(36px);
+      pointer-events: none;
+      transition: background 0.4s ease;
+    }
+
+    .hero-main {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+
+    .expression-identity {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+    }
+
+    .expression-orb {
+      width: 64px;
+      height: 64px;
+      border-radius: 16px;
+      display: grid;
+      place-items: center;
+      font-size: 2rem;
+      background: rgba(15, 23, 42, 0.85);
+      border: 2px solid var(--active-accent);
+      box-shadow: 0 0 24px rgba(56, 189, 248, 0.2);
+      transition: border-color 0.35s ease, box-shadow 0.35s ease, transform 0.3s ease;
+    }
+
+    .expression-name {
+      font-size: 1.65rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      text-transform: capitalize;
+      line-height: 1.15;
+    }
+
+    .mood-estimate-tag {
+      display: inline-block;
+      margin-top: 0.25rem;
+      font-size: 0.82rem;
+      font-weight: 500;
+      color: var(--text-secondary);
+    }
+
+    .confidence-box {
+      text-align: right;
+    }
+
+    .confidence-value {
+      font-size: 1.85rem;
+      font-weight: 700;
+      color: var(--active-accent);
+      transition: color 0.35s ease;
+    }
+
+    .confidence-label {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+    }
+
+    /* Mood Valence Meter */
+    .mood-meter-section {
+      margin-top: 1.15rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--border-glass);
+    }
+
+    .meter-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.75rem;
+      color: var(--text-secondary);
+      margin-bottom: 0.45rem;
+    }
+
+    .meter-track {
+      position: relative;
+      height: 10px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #ef4444 0%, #3b82f6 28%, #94a3b8 50%, #eab308 75%, #22c55e 100%);
+      box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.6);
+    }
+
+    .meter-thumb {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 3px solid #0f172a;
+      box-shadow: 0 0 12px rgba(255, 255, 255, 0.85);
+      transform: translate(-50%, -50%);
+      transition: left 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Probability Distribution Bars */
+    .distribution-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.78rem;
+    }
+
+    .dist-row {
+      display: grid;
+      grid-template-columns: 112px 1fr 54px;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .dist-label {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.84rem;
+      font-weight: 500;
+      text-transform: capitalize;
+    }
+
+    .color-swatch {
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+      flex-shrink: 0;
+    }
+
+    .dist-bar-bg {
+      height: 9px;
+      background: rgba(15, 23, 42, 0.9);
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid rgba(148, 163, 184, 0.1);
+    }
+
+    .dist-bar-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      transition: width 0.22s ease-out;
+    }
+
+    .dist-pct {
+      font-size: 0.8rem;
+      text-align: right;
+      color: var(--text-secondary);
+    }
+
+    /* Error Alert Box */
+    .alert-banner {
+      display: none;
+      padding: 0.85rem 1rem;
+      border-radius: var(--radius-md);
+      background: rgba(239, 68, 68, 0.12);
+      border: 1px solid rgba(239, 68, 68, 0.4);
+      color: #fca5a5;
+      font-size: 0.84rem;
+      margin-bottom: 0.9rem;
+    }
+
+    .alert-banner.visible {
+      display: block;
+    }
+
+    /* Responsible AI & Privacy Footer */
+    .ethics-footer {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1rem;
+      padding: 1.1rem 1.4rem;
+      background: rgba(15, 23, 42, 0.55);
+      border: 1px solid var(--border-glass);
+      border-radius: var(--radius-lg);
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+    }
+
+    .ethics-item strong {
+      color: var(--text-primary);
+      display: block;
+      margin-bottom: 0.2rem;
+      font-size: 0.82rem;
+    }
+
+    /* Responsive Breakpoints */
+    @media (max-width: 1024px) {
+      .dashboard-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .app-container {
+        padding: 0.9rem;
+      }
+      .ethics-footer {
+        grid-template-columns: 1fr;
+      }
+      .dist-row {
+        grid-template-columns: 98px 1fr 48px;
+      }
+      .hero-main {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+      .confidence-box {
+        text-align: left;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-container">
+    <!-- Top Status & Identity Bar -->
+    <header class="top-bar">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M3 7V5a2 2 0 0 1 2-2h2" />
+            <path d="M17 3h2a2 2 0 0 1 2 2v2" />
+            <path d="M21 17v2a2 2 0 0 1-2 2h-2" />
+            <path d="M7 21H5a2 2 0 0 1-2-2v-2" />
+            <circle cx="9" cy="10" r="1" fill="currentColor" />
+            <circle cx="15" cy="10" r="1" fill="currentColor" />
+            <path d="M9.5 15a3.5 3.5 0 0 0 5 0" />
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>AURA.CV <span class="badge-local">100% Client-Side</span></h1>
+          <p>Real-Time Facial Landmark & Expression Inference Engine</p>
+        </div>
+      </div>
+
+      <div class="status-cluster">
+        <div class="status-pill" id="modelStatusPill">
+          <span class="pulse-dot warn" id="modelDot"></span>
+          <span id="modelStatusText">Initializing Neural Models...</span>
+        </div>
+        <div class="status-pill" id="detectionStatusPill">
+          <span class="pulse-dot" id="cameraDot"></span>
+          <span id="detectionStatusText">Camera Offline</span>
+        </div>
+        <div class="status-pill mono" title="Inference throughput">
+          <span id="fpsCounter">0 FPS</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Interactive Workspace -->
+    <main class="dashboard-grid">
+      <!-- Left Column: Live Vision Feed -->
+      <section class="glass-card">
+        <div class="card-header">
+          <h2 class="card-title">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2">
+              <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+              <circle cx="12" cy="13" r="4"/>
+            </svg>
+            Optical Sensor Feed
+          </h2>
+          <span class="mono" style="font-size: 0.75rem; color: var(--text-muted);" id="resolutionTag">IDLE</span>
+        </div>
+
+        <div id="errorAlert" class="alert-banner" role="alert"></div>
+
+        <div class="viewport-wrapper">
+          <video id="webcamVideo" class="mirrored" autoplay muted playsinline></video>
+          <canvas id="overlayCanvas" class="mirrored"></canvas>
+
+          <div id="noFaceBanner" class="no-face-banner">
+            <span>⚠️</span> No face detected — align face within frame & ensure even lighting
+          </div>
+
+          <!-- Loading / Standby Overlay -->
+          <div id="viewportOverlay" class="viewport-overlay-state">
+            <div class="spinner" id="loadingSpinner"></div>
+            <div class="overlay-title" id="overlayTitle">Loading Computer Vision Models</div>
+            <p class="overlay-desc" id="overlayDesc">
+              Downloading TinyFaceDetector, 68-Point Facial Landmark, and Expression Recognition weights into browser memory...
+            </p>
+          </div>
+        </div>
+
+        <div class="controls-bar">
+          <div class="btn-group">
+            <button id="startBtn" class="btn-primary" disabled>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <polygon points="5 3 19 12 5 21 5 3"></polygon>
+              </svg>
+              Start Camera
+            </button>
+            <button id="stopBtn" class="btn-danger" disabled>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <rect x="6" y="6" width="12" height="12" rx="2"></rect>
+              </svg>
+              Stop Camera
+            </button>
+          </div>
+
+          <div class="toggles-group">
+            <label class="toggle-label">
+              <input type="checkbox" id="toggleBox" checked />
+              Bounding Box
+            </label>
+            <label class="toggle-label">
+              <input type="checkbox" id="toggleLandmarks" checked />
+              68 Landmarks
+            </label>
+            <label class="toggle-label">
+              <input type="checkbox" id="toggleMirror" checked />
+              Mirror Feed
+            </label>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Column: Real-Time Telemetry & Charts -->
+      <div class="telemetry-stack">
+        <!-- Dominant Expression & Mood Meter Card -->
+        <section class="glass-card hero-expression" id="heroCard">
+          <div class="hero-glow" id="heroGlow"></div>
+          <div class="card-header">
+            <h2 class="card-title">Dominant Expression & Estimated Mood</h2>
+            <span class="mono" style="font-size: 0.72rem; color: var(--text-muted);">LIVE INFERENCE</span>
+          </div>
+
+          <div class="hero-main">
+            <div class="expression-identity">
+              <div class="expression-orb" id="expressionOrb">😐</div>
+              <div>
+                <div class="expression-name" id="dominantExpression">Awaiting Feed</div>
+                <div class="mood-estimate-tag" id="estimatedMood">Estimated Mood: Standby</div>
+              </div>
+            </div>
+            <div class="confidence-box">
+              <div class="confidence-value mono" id="confidenceScore">--%</div>
+              <div class="confidence-label">Model Confidence</div>
+            </div>
+          </div>
+
+          <div class="mood-meter-section">
+            <div class="meter-labels">
+              <span>Negative Valence</span>
+              <span id="valenceScoreText" class="mono">Valence: Neutral (0.00)</span>
+              <span>Positive Valence</span>
+            </div>
+            <div class="meter-track" title="Estimated emotional valence index derived from expression probabilities">
+              <div class="meter-thumb" id="moodMeterThumb"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Probability Distribution Chart Card -->
+        <section class="glass-card">
+          <div class="card-header">
+            <h2 class="card-title">Expression Probability Distribution</h2>
+            <span class="mono" style="font-size: 0.72rem; color: var(--text-muted);">7 CLASSES</span>
+          </div>
+
+          <div class="distribution-list" id="distributionContainer">
+            <!-- Populated dynamically via JS -->
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- Responsible AI & Privacy Disclosure -->
+    <footer class="ethics-footer">
+      <div class="ethics-item">
+        <strong>🔒 Zero-Upload Local Processing</strong>
+        All webcam frames are analyzed locally in your browser via WebGL/TensorFlow.js. Video streams are never recorded, persisted to disk, or transmitted to any server.
+      </div>
+      <div class="ethics-item">
+        <strong>⚖️ Responsible AI & Interpretive Limits</strong>
+        Automated facial expression scores reflect surface muscle geometry estimates—not verified internal emotions. This tool is not intended for psychological, medical, or personality diagnosis.
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    /**
+     * AURA.CV — Real-Time Facial Expression & Mood Telemetry
+     * Client-side Computer Vision Pipeline using @vladmandic/face-api
+     */
+    (function () {
+      'use strict';
+
+      // CDN URL hosting pre-trained TensorFlow.js model manifests & binary shards
+      const MODEL_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/model';
+
+      // Expression metadata: color coding, icons, mood mapping, and valence weights
+      const EXPRESSION_META = {
+        happy: {
+          label: 'Happy',
+          color: '#22c55e', // Green
+          emoji: '😊',
+          mood: 'Upbeat / Positive',
+          valence: 1.0
+        },
+        sad: {
+          label: 'Sad',
+          color: '#3b82f6', // Blue
+          emoji: '😢',
+          mood: 'Low / Somber',
+          valence: -0.75
+        },
+        angry: {
+          label: 'Angry',
+          color: '#ef4444', // Red
+          emoji: '😠',
+          mood: 'Tense / Agitated',
+          valence: -0.9
+        },
+        surprised: {
+          label: 'Surprised',
+          color: '#eab308', // Yellow
+          emoji: '😲',
+          mood: 'Alert / Startled',
+          valence: 0.35
+        },
+        fearful: {
+          label: 'Fearful',
+          color: '#a855f7', // Purple
+          emoji: '😨',
+          mood: 'Anxious / Apprehensive',
+          valence: -0.8
+        },
+        disgusted: {
+          label: 'Disgusted',
+          color: '#f97316', // Orange
+          emoji: '🤢',
+          mood: 'Averse / Uncomfortable',
+          valence: -0.7
+        },
+        neutral: {
+          label: 'Neutral',
+          color: '#94a3b8', // Grey
+          emoji: '😐',
+          mood: 'Calm / Baseline',
+          valence: 0.0
+        }
+      };
+
+      const EXPRESSION_KEYS = Object.keys(EXPRESSION_META);
+
+      // DOM References
+      const videoEl = document.getElementById('webcamVideo');
+      const canvasEl = document.getElementById('overlayCanvas');
+      const startBtn = document.getElementById('startBtn');
+      const stopBtn = document.getElementById('stopBtn');
+      const toggleBox = document.getElementById('toggleBox');
+      const toggleLandmarks = document.getElementById('toggleLandmarks');
+      const toggleMirror = document.getElementById('toggleMirror');
+
+      const modelDot = document.getElementById('modelDot');
+      const modelStatusText = document.getElementById('modelStatusText');
+      const cameraDot = document.getElementById('cameraDot');
+      const detectionStatusText = document.getElementById('detectionStatusText');
+      const fpsCounter = document.getElementById('fpsCounter');
+      const resolutionTag = document.getElementById('resolutionTag');
+
+      const viewportOverlay = document.getElementById('viewportOverlay');
+      const loadingSpinner = document.getElementById('loadingSpinner');
+      const overlayTitle = document.getElementById('overlayTitle');
+      const overlayDesc = document.getElementById('overlayDesc');
+      const noFaceBanner = document.getElementById('noFaceBanner');
+      const errorAlert = document.getElementById('errorAlert');
+
+      const heroCard = document.getElementById('heroCard');
+      const heroGlow = document.getElementById('heroGlow');
+      const expressionOrb = document.getElementById('expressionOrb');
+      const dominantExpressionEl = document.getElementById('dominantExpression');
+      const estimatedMoodEl = document.getElementById('estimatedMood');
+      const confidenceScoreEl = document.getElementById('confidenceScore');
+      const moodMeterThumb = document.getElementById('moodMeterThumb');
+      const valenceScoreText = document.getElementById('valenceScoreText');
+      const distributionContainer = document.getElementById('distributionContainer');
+
+      // Runtime State
+      let modelsLoaded = false;
+      let mediaStream = null;
+      let isRunning = false;
+      let rafId = null;
+      let lastInferenceTime = 0;
+      const INFERENCE_INTERVAL_MS = 65; // ~15 FPS inference cap for smooth UI + low CPU/GPU load
+      let frameTimestamps = [];
+
+      // Temporal smoothing buffer (exponential moving average) to reduce jitter
+      const smoothedScores = {};
+      EXPRESSION_KEYS.forEach((k) => (smoothedScores[k] = 0));
+      const SMOOTHING_ALPHA = 0.45;
+
+      /**
+       * Build the 7 probability distribution rows on initial load
+       */
+      function initDistributionUI() {
+        distributionContainer.innerHTML = '';
+        EXPRESSION_KEYS.forEach((key) => {
+          const meta = EXPRESSION_META[key];
+          const row = document.createElement('div');
+          row.className = 'dist-row';
+          row.innerHTML = `
+            <div class="dist-label">
+              <span class="color-swatch" style="background:${meta.color}; box-shadow: 0 0 8px ${meta.color}66;"></span>
+              <span>${meta.label}</span>
+            </div>
+            <div class="dist-bar-bg">
+              <div class="dist-bar-fill" id="bar-${key}" style="background:${meta.color};"></div>
+            </div>
+            <div class="dist-pct mono" id="pct-${key}">0.0%</div>
+          `;
+          distributionContainer.appendChild(row);
+        });
+      }
+
+      /**
+       * Load required face-api.js neural networks from CDN
+       */
+      async function loadVisionModels() {
+        try {
+          if (typeof faceapi === 'undefined') {
+            throw new Error('Computer Vision library failed to load. Check network connectivity.');
+          }
+
+          await Promise.all([
+            faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL),
+            faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL),
+            faceapi.nets.faceExpressionNet.loadFromUri(MODEL_URL)
+          ]);
+
+          modelsLoaded = true;
+          modelDot.className = 'pulse-dot ready';
+          modelStatusText.textContent = 'Neural Models Ready';
+
+          loadingSpinner.style.display = 'none';
+          overlayTitle.textContent = 'Camera Standby';
+          overlayDesc.textContent = 'Click "Start Camera" to grant webcam permission and begin local facial expression analysis.';
+          startBtn.disabled = false;
+        } catch (err) {
+          console.error('Model initialization error:', err);
+          modelDot.className = 'pulse-dot error';
+          modelStatusText.textContent = 'Model Load Failed';
+          loadingSpinner.style.display = 'none';
+          overlayTitle.textContent = 'Model Initialization Error';
+          overlayDesc.textContent = err.message || 'Unable to fetch neural network weights.';
+          showError('Failed to download Computer Vision models. Please verify your internet connection and reload the page.');
+        }
+      }
+
+      /**
+       * Request webcam access via MediaDevices API and start inference loop
+       */
+      async function startCamera() {
+        if (!modelsLoaded || isRunning) return;
+        clearError();
+
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          showError('Your browser does not support the MediaDevices webcam API. Please use a modern Chrome, Firefox, Edge, or Safari browser over HTTPS or localhost.');
+          return;
+        }
+
+        try {
+          startBtn.disabled = true;
+          detectionStatusText.textContent = 'Requesting Permission...';
+          cameraDot.className = 'pulse-dot warn';
+
+          mediaStream = await navigator.mediaDevices.getUserMedia({
+            video: {
+              facingMode: 'user',
+              width: { ideal: 1280 },
+              height: { ideal: 720 }
+            },
+            audio: false
+          });
+
+          videoEl.srcObject = mediaStream;
+
+          await new Promise((resolve) => {
+            videoEl.onloadedmetadata = () => {
+              videoEl.play();
+              resolve();
+            };
+          });
+
+          // Match canvas internal resolution to actual video stream dimensions
+          const width = videoEl.videoWidth || 640;
+          const height = videoEl.videoHeight || 480;
+          canvasEl.width = width;
+          canvasEl.height = height;
+          resolutionTag.textContent = `${width}×${height}`;
+
+          isRunning = true;
+          stopBtn.disabled = false;
+          viewportOverlay.classList.add('hidden');
+          cameraDot.className = 'pulse-dot live';
+          detectionStatusText.textContent = 'Live Tracking Active';
+
+          frameTimestamps = [];
+          lastInferenceTime = 0;
+          rafId = requestAnimationFrame(detectionLoop);
+        } catch (err) {
+          console.error('Webcam access error:', err);
+          startBtn.disabled = false;
+          stopBtn.disabled = true;
+          cameraDot.className = 'pulse-dot error';
+          detectionStatusText.textContent = 'Camera Blocked / Unavailable';
+
+          let friendlyMsg = 'Unable to access webcam.';
+          if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
+            friendlyMsg = 'Camera permission was denied. Please allow camera access in your browser site settings and click "Start Camera" again.';
+          } else if (err.name === 'NotFoundError' || err.name === 'DevicesNotFoundError') {
+            friendlyMsg = 'No webcam hardware was found on this device.';
+          } else if (err.name === 'NotReadableError' || err.name === 'TrackStartError') {
+            friendlyMsg = 'Your webcam is currently in use by another application (e.g., Zoom, Teams, or OBS).';
+          }
+          showError(friendlyMsg);
+        }
+      }
+
+      /**
+       * Cleanly stop webcam tracks, release hardware indicator, and reset dashboard
+       */
+      function stopCamera() {
+        isRunning = false;
+        if (rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = null;
+        }
+
+        if (mediaStream) {
+          mediaStream.getTracks().forEach((track) => track.stop());
+          mediaStream = null;
+        }
+
+        videoEl.srcObject = null;
+        const ctx = canvasEl.getContext('2d');
+        ctx.clearRect(0, 0, canvasEl.width, canvasEl.height);
+
+        startBtn.disabled = !modelsLoaded;
+        stopBtn.disabled = true;
+        noFaceBanner.classList.remove('visible');
+
+        viewportOverlay.classList.remove('hidden');
+        loadingSpinner.style.display = 'none';
+        overlayTitle.textContent = 'Camera Off';
+        overlayDesc.textContent = 'Webcam stream terminated. Click "Start Camera" to resume real-time detection.';
+
+        cameraDot.className = 'pulse-dot';
+        detectionStatusText.textContent = 'Camera Offline';
+        fpsCounter.textContent = '0 FPS';
+        resolutionTag.textContent = 'IDLE';
+
+        resetTelemetryUI();
+      }
+
+      /**
+       * Main real-time computer vision loop
+       */
+      async function detectionLoop(timestamp) {
+        if (!isRunning) return;
+
+        if (timestamp - lastInferenceTime >= INFERENCE_INTERVAL_MS && videoEl.readyState >= 2) {
+          lastInferenceTime = timestamp;
+
+          try {
+            const options = new faceapi.TinyFaceDetectorOptions({
+              inputSize: 320,
+              scoreThreshold: 0.45
+            });
+
+            const detection = await faceapi
+              .detectSingleFace(videoEl, options)
+              .withFaceLandmarks()
+              .withFaceExpressions();
+
+            const ctx = canvasEl.getContext('2d');
+            ctx.clearRect(0, 0, canvasEl.width, canvasEl.height);
+
+            if (detection) {
+              noFaceBanner.classList.remove('visible');
+              detectionStatusText.textContent = 'Face Locked';
+              cameraDot.className = 'pulse-dot live';
+
+              // Apply temporal smoothing to raw expression probabilities
+              const rawExpressions = detection.expressions;
+              let dominantKey = 'neutral';
+              let maxScore = -1;
+
+              EXPRESSION_KEYS.forEach((key) => {
+                const rawVal = rawExpressions[key] || 0;
+                smoothedScores[key] = SMOOTHING_ALPHA * rawVal + (1 - SMOOTHING_ALPHA) * smoothedScores[key];
+                if (smoothedScores[key] > maxScore) {
+                  maxScore = smoothedScores[key];
+                  dominantKey = key;
+                }
+              });
+
+              const activeMeta = EXPRESSION_META[dominantKey];
+              drawVisionOverlays(ctx, detection, activeMeta, maxScore);
+              updateTelemetryUI(dominantKey, maxScore, smoothedScores);
+            } else {
+              noFaceBanner.classList.add('visible');
+              detectionStatusText.textContent = 'Searching for Face...';
+              cameraDot.className = 'pulse-dot warn';
+            }
+
+            // Compute rolling FPS
+            frameTimestamps.push(timestamp);
+            while (frameTimestamps.length > 0 && frameTimestamps[0] <= timestamp - 1000) {
+              frameTimestamps.shift();
+            }
+            fpsCounter.textContent = `${frameTimestamps.length} FPS`;
+          } catch (loopErr) {
+            console.error('Inference frame error:', loopErr);
+          }
+        }
+
+        rafId = requestAnimationFrame(detectionLoop);
+      }
+
+      /**
+       * Render futuristic bounding box, HUD corners, and 68 facial landmarks onto canvas
+       */
+      function drawVisionOverlays(ctx, detection, activeMeta, confidence) {
+        const { x, y, width, height } = detection.detection.box;
+        const accent = activeMeta.color;
+
+        // 1. Bounding Box & Tactical Reticle Corners
+        if (toggleBox.checked) {
+          ctx.save();
+          ctx.strokeStyle = `${accent}66`;
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(x, y, width, height);
+
+          // Highlighted corner brackets
+          const cornerLen = Math.min(width, height) * 0.18;
+          ctx.strokeStyle = accent;
+          ctx.lineWidth = 3.5;
+          ctx.lineCap = 'round';
+
+          // Top-Left
+          ctx.beginPath();
+          ctx.moveTo(x, y + cornerLen);
+          ctx.lineTo(x, y);
+          ctx.lineTo(x + cornerLen, y);
+          ctx.stroke();
+
+          // Top-Right
+          ctx.beginPath();
+          ctx.moveTo(x + width - cornerLen, y);
+          ctx.lineTo(x + width, y);
+          ctx.lineTo(x + width, y + cornerLen);
+          ctx.stroke();
+
+          // Bottom-Left
+          ctx.beginPath();
+          ctx.moveTo(x, y + height - cornerLen);
+          ctx.lineTo(x, y + height);
+          ctx.lineTo(x + cornerLen, y + height);
+          ctx.stroke();
+
+          // Bottom-Right
+          ctx.beginPath();
+          ctx.moveTo(x + width - cornerLen, y + height);
+          ctx.lineTo(x + width, y + height);
+          ctx.lineTo(x + width, y + height - cornerLen);
+          ctx.stroke();
+
+          // Draw un-mirrored pill label above bounding box if mirrored mode is active
+          const labelText = `${activeMeta.label.toUpperCase()} ${(confidence * 100).toFixed(0)}%`;
+          ctx.font = '600 14px "JetBrains Mono", monospace';
+          const textMetrics = ctx.measureText(labelText);
+          const padX = 10;
+          const boxW = textMetrics.width + padX * 2;
+          const boxH = 26;
+          const tagY = Math.max(8, y - boxH - 8);
+
+          if (toggleMirror.checked) {
+            ctx.save();
+            ctx.translate(x + width, tagY);
+            ctx.scale(-1, 1);
+            ctx.fillStyle = 'rgba(7, 11, 20, 0.85)';
+            ctx.fillRect(0, 0, boxW, boxH);
+            ctx.strokeStyle = accent;
+            ctx.lineWidth = 1.5;
+            ctx.strokeRect(0, 0, boxW, boxH);
+            ctx.fillStyle = accent;
+            ctx.fillText(labelText, padX, 18);
+            ctx.restore();
+          } else {
+            ctx.fillStyle = 'rgba(7, 11, 20, 0.85)';
+            ctx.fillRect(x, tagY, boxW, boxH);
+            ctx.strokeStyle = accent;
+            ctx.lineWidth = 1.5;
+            ctx.strokeRect(x, tagY, boxW, boxH);
+            ctx.fillStyle = accent;
+            ctx.fillText(labelText, x + padX, tagY + 18);
+          }
+
+          ctx.restore();
+        }
+
+        // 2. 68-Point Facial Landmarks Mesh
+        if (toggleLandmarks.checked && detection.landmarks) {
+          const pts = detection.landmarks.positions;
+          ctx.save();
+
+          // Connect key facial contours (jaw, brows, eyes, nose, lips)
+          const contours = [
+            [0, 16, false],   // Jawline
+            [17, 21, false],  // Left eyebrow
+            [22, 26, false],  // Right eyebrow
+            [27, 30, false],  // Nose bridge
+            [31, 35, false],  // Lower nose
+            [36, 41, true],   // Left eye
+            [42, 47, true],   // Right eye
+            [48, 59, true],   // Outer lips
+            [60, 67, true]    // Inner lips
+          ];
+
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
+          ctx.lineWidth = 1.25;
+          contours.forEach(([start, end, close]) => {
+            ctx.beginPath();
+            for (let i = start; i <= end; i++) {
+              if (i === start) ctx.moveTo(pts[i].x, pts[i].y);
+              else ctx.lineTo(pts[i].x, pts[i].y);
+            }
+            if (close) ctx.closePath();
+            ctx.stroke();
+          });
+
+          // Draw landmark nodes
+          ctx.fillStyle = accent;
+          for (let i = 0; i < pts.length; i++) {
+            ctx.beginPath();
+            ctx.arc(pts[i].x, pts[i].y, 2, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          ctx.restore();
+        }
+      }
+
+      /**
+       * Update telemetry cards, mood meter, and probability bars
+       */
+      function updateTelemetryUI(dominantKey, confidence, scores) {
+        const meta = EXPRESSION_META[dominantKey];
+
+        // Dynamic theme accent
+        document.documentElement.style.setProperty('--active-accent', meta.color);
+        heroCard.style.borderColor = `${meta.color}55`;
+        expressionOrb.style.borderColor = meta.color;
+        expressionOrb.style.boxShadow = `0 0 24px ${meta.color}44`;
+
+        expressionOrb.textContent = meta.emoji;
+        dominantExpressionEl.textContent = meta.label;
+        estimatedMoodEl.textContent = `Estimated Mood: ${meta.mood}`;
+        confidenceScoreEl.textContent = `${(confidence * 100).toFixed(1)}%`;
+
+        // Calculate composite emotional valence (-1.0 to +1.0)
+        let weightedValence = 0;
+        let totalWeight = 0;
+        EXPRESSION_KEYS.forEach((key) => {
+          const prob = scores[key];
+          weightedValence += prob * EXPRESSION_META[key].valence;
+          totalWeight += prob;
+
+          const pct = (prob * 100).toFixed(1);
+          const barEl = document.getElementById(`bar-${key}`);
+          const pctEl = document.getElementById(`pct-${key}`);
+          if (barEl) barEl.style.width = `${Math.min(100, pct)}%`;
+          if (pctEl) pctEl.textContent = `${pct}%`;
+        });
+
+        const normalizedValence = totalWeight > 0 ? weightedValence / totalWeight : 0;
+        const meterPercent = ((normalizedValence + 1) / 2) * 100;
+        moodMeterThumb.style.left = `${Math.max(4, Math.min(96, meterPercent))}%`;
+
+        let valenceLabel = 'Neutral';
+        if (normalizedValence > 0.2) valenceLabel = 'Positive';
+        else if (normalizedValence < -0.2) valenceLabel = 'Negative';
+        valenceScoreText.textContent = `Valence: ${valenceLabel} (${normalizedValence >= 0 ? '+' : ''}${normalizedValence.toFixed(2)})`;
+      }
+
+      /**
+       * Reset telemetry UI when camera stops
+       */
+      function resetTelemetryUI() {
+        document.documentElement.style.setProperty('--active-accent', '#38bdf8');
+        heroCard.style.borderColor = 'var(--border-glass)';
+        expressionOrb.style.borderColor = '#38bdf8';
+        expressionOrb.style.boxShadow = 'none';
+        expressionOrb.textContent = '😐';
+        dominantExpressionEl.textContent = 'Awaiting Feed';
+        estimatedMoodEl.textContent = 'Estimated Mood: Standby';
+        confidenceScoreEl.textContent = '--%';
+        moodMeterThumb.style.left = '50%';
+        valenceScoreText.textContent = 'Valence: Neutral (0.00)';
+
+        EXPRESSION_KEYS.forEach((key) => {
+          smoothedScores[key] = 0;
+          const barEl = document.getElementById(`bar-${key}`);
+          const pctEl = document.getElementById(`pct-${key}`);
+          if (barEl) barEl.style.width = '0%';
+          if (pctEl) pctEl.textContent = '0.0%';
+        });
+      }
+
+      function showError(message) {
+        errorAlert.textContent = message;
+        errorAlert.classList.add('visible');
+      }
+
+      function clearError() {
+        errorAlert.textContent = '';
+        errorAlert.classList.remove('visible');
+      }
+
+      // Event Bindings
+      startBtn.addEventListener('click', startCamera);
+      stopBtn.addEventListener('click', stopCamera);
+
+      toggleMirror.addEventListener('change', (e) => {
+        const mirror = e.target.checked;
+        videoEl.classList.toggle('mirrored', mirror);
+        canvasEl.classList.toggle('mirrored', mirror);
+      });
+
+      // Release camera cleanly if user closes or navigates away from tab
+      window.addEventListener('beforeunload', stopCamera);
+
+      // Boot sequence
+      window.addEventListener('DOMContentLoaded', () => {
+        initDistributionUI();
+        loadVisionModels();
+      });
+    })();
+  </script>
+</body>
+</html>
